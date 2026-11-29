@@ -30,8 +30,8 @@ function Solution {
 		$match = [regex]::Match($pattern, "\{(\d+)\}")
 		[int]$group = $match.Groups[1].value
 		$pattern = $pattern.Replace("{$group}", $rules[$group])
-		# write-host $pattern
 	}
+	write-host "Pattern: $pattern"
 
 	($codes -split [Environment]::NewLine | ? { [regex]::Match($_, $pattern).Success }).Count
 
