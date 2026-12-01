@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -12,59 +13,48 @@ func readInput(filepath string) (s string) {
 	return strings.ReplaceAll(string(content), "\r\n", "\n")
 }
 
-func part1(filepath string) (result int) {
+func buildBuckets(filepath string) (buckets [1000]int) {
 	//Get the input into an array of numbers. We'll count using an array, max size in inputs are 3 digits
-	rawInput := readInput(filepath)
-	numbers := strings.Split(rawInput, "\n")
-	var buckets [1000]int
-	for i := 0; i < len(numbers); i++ {
-		num, _ := strconv.Atoi(numbers[i])
+	numbers := strings.Split(readInput(filepath), "\n")
+	for _, number := range numbers {
+		num, _ := strconv.Atoi(number)
 		buckets[num]++
 	}
-
-	maxIndexes := []int{0, 0, 0}
-	for i := 0; i < 1000; i++ {
-		if buckets[i] > buckets[maxIndexes[0]] {
-			maxIndexes[2] = maxIndexes[1]
-			maxIndexes[1] = maxIndexes[0]
-			maxIndexes[0] = i
-		} else if buckets[i] > buckets[maxIndexes[1]] {
-			maxIndexes[2] = maxIndexes[1]
-			maxIndexes[1] = i
-		} else if buckets[i] > buckets[maxIndexes[2]] {
-			maxIndexes[2] = i
-		}
-	}
-	return maxIndexes[0] * maxIndexes[1] * maxIndexes[2]
+	return
 }
 
-func part2(filepath string) (result int) {
-	//Get the input into an array of numbers. We'll count using an array, max size in inputs are 3 digits
-	rawInput := readInput(filepath)
-	numbers := strings.Split(rawInput, "\n")
-	var buckets [1000]int
-	for i := 0; i < len(numbers); i++ {
-		num, _ := strconv.Atoi(numbers[i])
-		buckets[num]++
-	}
+func part1(filepath string) int {
 
-	maxIndexes := []int{0, 0, 0}
-	for i := 0; i < 1000; i++ {
-		if buckets[i] == 0 {
-			continue
-		}
-		if maxIndexes[0] == 0 || buckets[i] < buckets[maxIndexes[0]] {
-			maxIndexes[2] = maxIndexes[1]
-			maxIndexes[1] = maxIndexes[0]
-			maxIndexes[0] = i
-		} else if buckets[i] < buckets[maxIndexes[1]] {
-			maxIndexes[2] = maxIndexes[1]
-			maxIndexes[1] = i
-		} else if buckets[i] < buckets[maxIndexes[2]] {
-			maxIndexes[2] = i
+	buckets := buildBuckets(filepath)
+
+	// Get just the non-zero indexes
+	var indexes []int
+	for i, v := range buckets {
+		if v > 0 {
+			indexes = append(indexes, i)
 		}
 	}
-	return maxIndexes[0] * maxIndexes[1] * maxIndexes[2]
+	// Sort the indexes, largest bucket to smallest
+	slices.SortFunc(indexes, func(a, b int) int { return buckets[b] - buckets[a] })
+
+	return indexes[0] * indexes[1] * indexes[2]
+}
+
+func part2(filepath string) int {
+
+	buckets := buildBuckets(filepath)
+
+	// Get just the non-zero indexes
+	var indexes []int
+	for i, v := range buckets {
+		if v > 0 {
+			indexes = append(indexes, i)
+		}
+	}
+	// Sort the indexes, smallest bucket to largest
+	slices.SortFunc(indexes, func(a, b int) int { return buckets[a] - buckets[b] })
+
+	return indexes[0] * indexes[1] * indexes[2]
 }
 
 func test(function func(string) int, inputFilePath string, expect int) {
