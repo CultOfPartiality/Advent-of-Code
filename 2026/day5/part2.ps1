@@ -50,10 +50,10 @@ function Solution {
 	# Record all the values we know how to get to already, and load up the search space with
 	# each button press, starting from 0
 	$values = @{0 = 1 }
-	$searchSpace = [System.Collections.Queue]::new()
+	$searchSpace = [System.Collections.Stack]::new()
 
 	foreach ($button in $buttons) {
-		$searchSpace.Enqueue(
+		$searchSpace.Push(
 			[pscustomobject]@{
 				currentValue = 0
 				nextButton   = $button
@@ -63,7 +63,7 @@ function Solution {
 
 	while ($searchSpace.count) {
 
-		$state = $searchSpace.Dequeue()
+		$state = $searchSpace.Pop()
 		switch ($state.nextButton.Op) {
 			0 { [int]$state.currentValue = [math]::Truncate($state.currentValue / 10) }
 			1 { [int]$state.currentValue = [int]([convert]::ToString($state.currentValue, 8)) }
@@ -83,7 +83,7 @@ function Solution {
 		$values[$state.currentValue]++
 	
 		foreach ($button in $buttons) {
-			$searchSpace.Enqueue(
+			$searchSpace.Push(
 				[pscustomobject]@{
 					currentValue = $state.currentValue
 					nextButton   = $button
