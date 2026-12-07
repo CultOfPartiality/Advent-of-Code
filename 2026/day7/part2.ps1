@@ -8,7 +8,7 @@ $Path = "$PSScriptRoot/testcases/test1.txt"
 function Solution {
     param ($Path)
 
-    write-host "1 - Parsing instructions"
+    write-host "Parsing instructions"
     $nodes = @{}
     $instructions = get-content $Path | % {
         # Setup all the nodes, not just the first in each instruction
@@ -80,8 +80,16 @@ function Solution {
         if ($mismatching.count -eq 1) {
             return $a.NodeNames[$mismatching], $b.NodeNames[$mismatching]
         }
-        if ($a.NodeNames[0] -ne $b.NodeNames[0]) { return $false }
-                
+
+        if ($a.NodeNames[0] -ne $b.NodeNames[0]) {
+            if ($a.NodeNames[1] -eq $b.nodenames[1] -and $a.NodeNames[2] -eq $b.nodenames[2] -or
+                $a.NodeNames[1] -eq $b.nodenames[2] -and $a.NodeNames[2] -eq $b.nodenames[1]) {
+                return $a.nodenames[0], $b.nodenames[0]
+            }
+            else {
+                return $false
+            }
+        }        
         
         if ($a.NodeNames[2] -ne $b.NodeNames[1] -and $a.NodeNames[1] -eq $b.NodeNames[2]) {
             return $a.NodeNames[2], $b.NodeNames[1]
@@ -91,51 +99,18 @@ function Solution {
         }
     }
 
-
-    $equivelancyFound = $true
-    while ($equivelancyFound) {
-        $equivelancyFound = $false
-        #Check for instruction and hence node equivelency.
-        #e.g.:
-        #   VDQQCG is between PJ and CNNCJN
-        #   VFQVSH is between PJ and CNNCJN
-        #
-        # Thus, VDQQCG is the same as VFQVSH; keep the first one (unless it's "X"), keep any coords,
-        # and replace the other in all instructions
-        write-host "2 - Checking for 'between' instruction equivelancy"
-        $betweens = $instructions | ? { $_.type -eq "between" <#-and !$_.complete#> }
-        for ($ai = 0; $ai -lt $betweens.Count; $ai++) {
-            $a = $betweens[$ai]
-            # if($a.complete){continue}
-            for ($bi = $ai + 1; $bi -lt $betweens.Count; $bi++) {
-                $b = $betweens[$bi]
-                # if($b.complete){continue}
-
-                $return = CheckBetween-Equivelance $a $b
-                if ($return.count -ne 2) { continue }
-
-                remove-equivelace $a $b $return[0] $return[1]
-                $equivelancyFound = $true
-            }
+    #Reorder froms so the dx is always +ve, for use later
+    $instructions | ? { $_.type -eq "from" } | % {
+        $parts = $_.instruction -split " "
+        [int[]]$deltas = $parts[2] -split ","
+        if ($deltas[0] -lt 0) {
+            $parts[0], $parts[-1] = $parts[-1], $parts[0]
+            $parts[2] = (-$deltas[0], - $deltas[1]) | % { ($_ -lt 0 ? "" : "+") + "$_" } | Join-String -Separator ","
+            $_.NodeNames[0], $_.NodeNames[1] = $_.NodeNames[1], $_.NodeNames[0]
         }
-    
-        #Didn't think this'd happen, but is has:
-        #   BRSB is +12,-379 from MPSSMV
-        #   MMGJ is +12,-379 from MPSSMV
-        write-host "3 - Checking for from instruction equivelancy (just a same position node mismatch, delta and other node are same)"
-        foreach ($a in $instructions | ? { $_.type -eq "from" -and $_.complete -eq $false }) {
-            foreach ($b in $instructions | ? { $_ -ne $a -and $_.type -eq "from" -and $_.complete -eq $false }) {
-                if ($a.NodeNames[1] -eq $b.NodeNames[1]) {
-                    remove-equivelace $a $b $a.NodeNames[0] $b.NodeNames[0]
-                    $equivelancyFound = $true
-                }
-                elseif ($a.NodeNames[0] -eq $b.NodeNames[0]) {
-                    remove-equivelace $a $b $a.NodeNames[1] $b.NodeNames[1]
-                    $equivelancyFound = $true
-                }
-            }
-        }
+        $_.instruction = $parts -join " "
     }
+
 
     #I'm also getting baited by:
     #   TJRBR is +115,+138 from RWK
@@ -163,8 +138,8 @@ function Solution {
         # We need only one unknown
         if ( ($INodes | ? { $null -eq $_.x }).count -ne 1 ) { return }
 
-        switch ($direction.Instruction) {
-            { $_ -match "between" } {
+        switch ($direction.type) {
+            "between" {
                 $c, $a, $b = $INodes
                 if ($null -eq $c.x) {
                     $c.x = [math]::min($a.x, $b.x) + [math]::abs($b.x - $a.x) / 2
@@ -183,7 +158,7 @@ function Solution {
                     $b.y = $c.y + $dy
                 }
             }
-            { $_ -match "from" } {
+            "from" {
                 $dx, $dy = [int[]]((($_ -split " ")[-3]) -split ",")
                 $a, $b = $INodes
                 if ($null -eq $a.x) { 
@@ -203,14 +178,18 @@ function Solution {
     function Debug-Graph {
         
         $graph = ""
-        foreach($i in ($instructions | ?{!$_.Complete})){
-            foreach($node in $i.NodeNames){
-                $graph += "`t`"$($i.instruction)`" -- $node;`n"
+        foreach ($i in ($instructions | ? { !$_.Complete })) {
+            foreach ($node in $i.NodeNames) {
+                $DOTNodeName = "`"$($i.instruction)`""
+                if ($nodes[$node].x) {
+                    $graph += "`t$node [style=filled, color=red];`n"
+                }
+                $graph += "`t$DOTNodeName -- $node;`n"
             }
         }
 
         "graph G{
-            layout=neato;
+            layout=sfdp;
             overlap=false;
             sep=`"+10`"
             edge [len=1.5];
@@ -227,14 +206,102 @@ function Solution {
     $X = $nodes["X"]
     $prevComplete = ($instructions | ? { $_.complete }).Count
     while ($null -eq $X.x) {
+
+        write-host "1 - Checking for ability to locate nodes with just simple logic"
         foreach ($instruction in $instructions.where({ !$_.complete })) {
             locate-node $instruction
         }
 
+        # $equivelancyFound = $true
+        # while ($equivelancyFound) {
+            $equivelancyFound = $false
+            #Check for instruction and hence node equivelency.
+            #e.g.:
+            #   VDQQCG is between PJ and CNNCJN
+            #   VFQVSH is between PJ and CNNCJN
+            #
+            # Thus, VDQQCG is the same as VFQVSH; keep the first one (unless it's "X"), keep any coords,
+            # and replace the other in all instructions
+            write-host "2 - Checking for 'between' instruction equivelancy"
+            $betweens = $instructions | ? { $_.type -eq "between" <#-and !$_.complete#> }
+            for ($ai = 0; $ai -lt $betweens.Count; $ai++) {
+                $a = $betweens[$ai]
+                # if($a.complete){continue}
+                for ($bi = $ai + 1; $bi -lt $betweens.Count; $bi++) {
+                    $b = $betweens[$bi]
+                    # if($b.complete){continue}
 
+                    $return = CheckBetween-Equivelance $a $b
+                    if ($return.count -ne 2) { continue }
+
+                    remove-equivelace $a $b $return[0] $return[1]
+                    $equivelancyFound = $true
+                }
+            }
+    
+            #Didn't think this'd happen, but is has:
+            #   BRSB is +12,-379 from MPSSMV
+            #   MMGJ is +12,-379 from MPSSMV
+            write-host "3 - Checking for from instruction equivelancy (just a same position node mismatch, delta and other node are same)"
+            foreach ($a in $instructions | ? { $_.type -eq "from" -and $_.complete -eq $false }) {
+                foreach ($b in $instructions | ? { $_ -ne $a -and $_.type -eq "from" -and $_.complete -eq $false }) {
+                    if ($a.NodeNames[1] -eq $b.NodeNames[1]) {
+                        remove-equivelace $a $b $a.NodeNames[0] $b.NodeNames[0]
+                        $equivelancyFound = $true
+                    }
+                    elseif ($a.NodeNames[0] -eq $b.NodeNames[0]) {
+                        remove-equivelace $a $b $a.NodeNames[1] $b.NodeNames[1]
+                        $equivelancyFound = $true
+                    }
+                }
+            }
+
+            #Check for parallel betweens/froms
+            write-host "4 - Checking for 'tram tracks'"
+            foreach ($rootBetween in ($instructions | ? { $_.type -eq "between" -and !$_.complete })) {
+                #First, one node need to be located
+                [array]$locatedNodes = $rootBetween.NodeNames | ? { $null -ne $nodes[$_].x }
+                if ($locatedNodes.count -ne 1) { continue }
+                $rootNode = $nodes[$locatedNodes[0]]
+                [array]$unlocatedNodes = $rootBetween.NodeNames | ? { $null -eq $nodes[$_].x }
+
+                #Second, each unlocated node need to be in the same position in a from instrction (since they all got polarised the same way)
+                $possibleFroms = $instructions | ? { !$_.complete -and $_.type -eq "from" } | ? { $_.NodeNames -contains $unlocatedNodes[0] -or $_.NodeNames -contains $unlocatedNodes[1] }
+                if ($possibleFroms.count -lt 2) { continue }
+                if ($possibleFroms.count -gt 2) {
+                    $z #Fingers crossed this never happens?
+                }
+                $indexes = foreach ($from in $possibleFroms) {
+                    0..1 | ? { $from.NodeNames[$_] -in $unlocatedNodes } #Dangerous, might both be in one?
+                }
+                if ($indexes[0] -ne $indexes[1]) { continue }
+            
+                $BothDeltas = $possibleFroms | % { ($_.instruction -split " ")[2] }
+                if ($BothDeltas[0] -ne $BothDeltas[1]) { continue }
+                $dx, $dy = [int[]]($BothDeltas[0] -split ",")
+                $newX = $indexes[0] -eq 1 ? $rootNode.x + $dx : $rootNode.x - $dx
+                $newY = $indexes[0] -eq 1 ? $rootNode.y + $dy : $rootNode.y - $dy
+            
+                $ParallelNodes = $possibleFroms | % { $_.NodeNames[($indexes[0] + 1) % 2] }
+                #At this point we know the located node is also between next pair, just offset. Now check for a between that also used these two parallel nodes
+                #Thus, the final remote node is offset from the root 
+                [array]$possibleRemoteBetweens = $instructions | ? { !$_.complete -and $_.type -eq "between" } | ? { $_.NodeNames -contains $ParallelNodes[0] -and $_.NodeNames -contains $ParallelNodes[1] -and $_.NodeNames -notcontains $rootNode }
+                foreach ($possibleRemoteBetween in $possibleRemoteBetweens) {
+                    if ($possibleRemoteBetween.nodeNames[1] -in $parallelNodes -and $possibleRemoteBetween.nodeNames[2] -in $parallelNodes) {
+                        $remoteNode = $possibleRemoteBetween.nodenames | ? { $_ -notin $ParallelNodes }
+                        $nodes[$remoteNode].x = $newX
+                        $nodes[$remoteNode].y = $newY
+                        $rootBetween.complete = $true
+                        $possibleFroms | % { $_.complete = $true }
+                        $possibleRemoteBetween.complete = $true
+                        $equivelancyFound = $true
+                    }
+                }
+            }
+        # }
 
         $completed = ($instructions | ? { $_.complete }).Count
-        write-host ("{0}/{1} completed" -f $completed, $instructions.Count)
+        write-host ("{0}/{1} completed" -f $completed, $instructions.Count) -ForegroundColor Yellow
         if ($completed -eq $prevComplete) {
             write-host "Stuck, generating graph"
             Debug-Graph
