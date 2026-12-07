@@ -141,9 +141,11 @@ function Solution {
     #   TJRBR is +115,+138 from RWK
     #   SRJ is -115,-138 from HJN
     #
-    #They seem like inversions, such that RWK *is* SRJ, but I'd have to prove it.
-    #Doesn't help that there's also the following. That breaks it somewhat...
-    #   BFRDJ is between SRJ and RWK
+    # THESE ARE REDUNDANT LINKS BETWEEN TWO "BETWEEN" NODES!
+    #       / b - d \
+    #  a - X         X - f
+    #       \ c - e /
+    # so A is linked to F by the offset of b-d
 
     #Not sure if this occurs in the solution set, but this is something we could work through:
     #   ABD is -1,-1 from DDD   or  DDD is -1,-1 from ABD
