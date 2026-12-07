@@ -1,0 +1,250 @@
+
+. "$PSScriptRoot\..\..\Unit-Test.ps1"
+. "$PSScriptRoot\..\..\UsefulStuff.ps1"
+
+#The following line is for development
+$Path = "$PSScriptRoot/testcases/test1.txt"
+
+function Solution {
+    param ($Path)
+
+    write-host "1 - Parsing instructions"
+    $nodes = @{}
+    $instructions = get-content $Path | % {
+        # Setup all the nodes, not just the first in each instruction
+        $nodeNames = @()
+        $test = $_
+        $a, $instruction = $_ -split " is "
+        $nodeNames += $a
+        switch ($instruction) {
+            { $_ -match "between" } {
+                $nodeNames += ($_ -split " ")[1, 3]
+            }
+            { $_ -match "from" } {
+                $null, $b = ($_ -split " from ")
+                $nodeNames += $b
+            }
+        }
+        $nodeNames | ? { $_ -ne "" -and (!$nodes.ContainsKey($_)) } | % {
+            $nodes[$_] = [PSCustomObject]@{
+                NodeName = $_
+                x        = $null
+                y        = $null
+            }
+        }
+
+        if ($_ -match " is at ") {
+            $null, $stringCoords = $_ -split " is at "
+            $node = $nodes[$nodeNames[0]]
+            $node.x, $node.y = [int[]]($stringCoords -split ",")
+        }
+        else {
+            [pscustomobject]@{
+                NodeNames   = $nodeNames
+                instruction = $_
+                complete    = $false
+                type        = ([regex]::match($_, "(between|from)")).Captures[0].Value
+            }
+        }
+    }
+    
+    function remove-equivelace {
+        param($instructionA, $instructionB, $NodeNameA, $NodeNameB)
+        $nodeA = $nodes[$NodeNameA]
+        $nodeB = $nodes[$NodeNameB]
+        if ($null -ne $nodeA.x -or $nodeA.nodename -eq "X") {
+            $matchStr = "\b$($nodeB.NodeName)\b"
+            $instructions | ? { $_.instruction -match $matchStr } | % {
+                $_.instruction = $_.instruction -replace $matchStr, $nodeA.nodename
+                $_.NodeNames[$_.NodeNames.indexOf($nodeB.nodename)] = $nodeA.nodename
+            }
+            $instructionB.complete = $true
+        }
+        else {
+            $matchStr = "\b$($nodeA.NodeName)\b"
+            $instructions | ? { $_.instruction -match $matchStr } | % {
+                $_.instruction = $_.instruction -replace $matchStr, $nodeB.nodename
+                $_.NodeNames[$_.NodeNames.indexOf($nodeA.nodename)] = $nodeB.nodename
+            }
+            $instructionA.complete = $true
+        }
+    }
+
+    function CheckBetween-Equivelance {
+        param($a, $b)
+
+        if ($a.type -ne $b.type -or $a.type -ne "between") { return $false }
+
+        
+        [array]$mismatching = 0..2 | ? { $a.NodeNames[$_] -ne $b.NodeNames[$_] }
+        if ($mismatching.count -eq 1) {
+            return $a.NodeNames[$mismatching], $b.NodeNames[$mismatching]
+        }
+        if ($a.NodeNames[0] -ne $b.NodeNames[0]) { return $false }
+                
+        
+        if ($a.NodeNames[2] -ne $b.NodeNames[1] -and $a.NodeNames[1] -eq $b.NodeNames[2]) {
+            return $a.NodeNames[2], $b.NodeNames[1]
+        }
+        elseif ($a.NodeNames[1] -ne $b.NodeNames[2] -and $a.NodeNames[2] -eq $b.NodeNames[1]) {
+            return $a.NodeNames[1], $b.NodeNames[2]
+        }
+    }
+
+
+    $equivelancyFound = $true
+    while ($equivelancyFound) {
+        $equivelancyFound = $false
+        #Check for instruction and hence node equivelency.
+        #e.g.:
+        #   VDQQCG is between PJ and CNNCJN
+        #   VFQVSH is between PJ and CNNCJN
+        #
+        # Thus, VDQQCG is the same as VFQVSH; keep the first one (unless it's "X"), keep any coords,
+        # and replace the other in all instructions
+        write-host "2 - Checking for 'between' instruction equivelancy"
+        $betweens = $instructions | ? { $_.type -eq "between" <#-and !$_.complete#> }
+        for ($ai = 0; $ai -lt $betweens.Count; $ai++) {
+            $a = $betweens[$ai]
+            # if($a.complete){continue}
+            for ($bi = $ai + 1; $bi -lt $betweens.Count; $bi++) {
+                $b = $betweens[$bi]
+                # if($b.complete){continue}
+
+                $return = CheckBetween-Equivelance $a $b
+                if ($return.count -ne 2) { continue }
+
+                remove-equivelace $a $b $return[0] $return[1]
+                $equivelancyFound = $true
+            }
+        }
+    
+        #Didn't think this'd happen, but is has:
+        #   BRSB is +12,-379 from MPSSMV
+        #   MMGJ is +12,-379 from MPSSMV
+        write-host "3 - Checking for from instruction equivelancy (just a same position node mismatch, delta and other node are same)"
+        foreach ($a in $instructions | ? { $_.type -eq "from" -and $_.complete -eq $false }) {
+            foreach ($b in $instructions | ? { $_ -ne $a -and $_.type -eq "from" -and $_.complete -eq $false }) {
+                if ($a.NodeNames[1] -eq $b.NodeNames[1]) {
+                    remove-equivelace $a $b $a.NodeNames[0] $b.NodeNames[0]
+                    $equivelancyFound = $true
+                }
+                elseif ($a.NodeNames[0] -eq $b.NodeNames[0]) {
+                    remove-equivelace $a $b $a.NodeNames[1] $b.NodeNames[1]
+                    $equivelancyFound = $true
+                }
+            }
+        }
+    }
+
+    #I'm also getting baited by:
+    #   TJRBR is +115,+138 from RWK
+    #   SRJ is -115,-138 from HJN
+    #
+    #They seem like inversions, such that RWK *is* SRJ, but I'd have to prove it.
+    #Doesn't help that there's also the following. That breaks it somewhat...
+    #   BFRDJ is between SRJ and RWK
+
+    #Not sure if this occurs in the solution set, but this is something we could work through:
+    #   ABD is -1,-1 from DDD   or  DDD is -1,-1 from ABD
+    #   ABD is between DDD and BBB
+
+
+
+
+
+    function locate-node {
+        param($direction)
+
+        $INodes = $direction.NodeNames | % { $nodes[$_] }
+        
+        # We need only one unknown
+        if ( ($INodes | ? { $null -eq $_.x }).count -ne 1 ) { return }
+
+        switch ($direction.Instruction) {
+            { $_ -match "between" } {
+                $c, $a, $b = $INodes
+                if ($null -eq $c.x) {
+                    $c.x = [math]::min($a.x, $b.x) + [math]::abs($b.x - $a.x) / 2
+                    $c.y = [math]::min($a.y, $b.y) + [math]::abs($b.y - $a.y) / 2
+                }
+                elseif ($null -eq $a.x) {
+                    $dx = $c.x - $b.x
+                    $dy = $c.y - $b.y
+                    $a.x = $c.x + $dx
+                    $a.y = $c.y + $dy
+                }
+                else {
+                    $dx = $c.x - $a.x
+                    $dy = $c.y - $a.y
+                    $b.x = $c.x + $dx
+                    $b.y = $c.y + $dy
+                }
+            }
+            { $_ -match "from" } {
+                $dx, $dy = [int[]]((($_ -split " ")[-3]) -split ",")
+                $a, $b = $INodes
+                if ($null -eq $a.x) { 
+                    $a.x = $b.x + $dx
+                    $a.y = $b.y + $dy
+                }
+                else {
+                    $b.x = $a.x - $dx
+                    $b.y = $a.y - $dy
+                }
+            }
+            Default { throw "Shouldn't get here :(" }
+        }
+        $direction.complete = $true
+    }
+
+    function Debug-Graph {
+        
+        $graph = ""
+        foreach($i in ($instructions | ?{!$_.Complete})){
+            foreach($node in $i.NodeNames){
+                $graph += "`t`"$($i.instruction)`" -- $node;`n"
+            }
+        }
+
+        "graph G{
+            layout=neato;
+            overlap=false;
+            sep=`"+10`"
+            edge [len=1.5];
+        `n"+
+        ($graph -join "`n") +
+        "}" | Out-File -FilePath "$PSScriptRoot\vis.dot"
+
+        dot -Tsvg "$PSScriptRoot\vis.dot" -o "$PSScriptRoot\vis.svg"
+        exit
+    }
+
+    # Rather than do this cleanly, lets just look over all instructions over and over
+    # Once we've found all nodes in an instruction, remove it from the list
+    $X = $nodes["X"]
+    $prevComplete = ($instructions | ? { $_.complete }).Count
+    while ($null -eq $X.x) {
+        foreach ($instruction in $instructions.where({ !$_.complete })) {
+            locate-node $instruction
+        }
+
+
+
+        $completed = ($instructions | ? { $_.complete }).Count
+        write-host ("{0}/{1} completed" -f $completed, $instructions.Count)
+        if ($completed -eq $prevComplete) {
+            write-host "Stuck, generating graph"
+            Debug-Graph
+        }
+        $prevComplete = $completed
+    }
+
+
+    "{0},{1}" -f $X.x, $X.y
+
+}
+# Unit-Test  ${function:Solution} "$PSScriptRoot/testcases/test1.txt" "10185,13797"
+$measuredTime = measure-command { $result = Solution "$PSScriptRoot\input.txt" }
+Write-Host "Part 1: $result`nExecution took $($measuredTime.TotalSeconds)s" -ForegroundColor Magenta
+
