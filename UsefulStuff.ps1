@@ -214,3 +214,17 @@ function Manhattan-Distance {
 
 	($Array | %{[Math]::Abs($_)} | Measure-Object -Sum).Sum
 }
+
+
+function quadratic-formula {
+    param($a, $b, $c)
+
+    $discriminant = $b * $b - 4 * $a * $c
+    return ((-$b + [math]::Sqrt($discriminant)) / 2 * $a), ((-$b - [math]::Sqrt($discriminant)) / 2 * $a)
+}
+
+
+function sum_1toN {
+	param($n)
+    return ($n * ($n + 1)) / 2
+}
