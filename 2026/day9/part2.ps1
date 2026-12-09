@@ -145,7 +145,7 @@ function Solution {
         }
         
         if($end.options.count -lt 1){
-            $z
+            throw "Blank cell has no valid options"
         }
 
         if ($end.options.count -eq 1) {
