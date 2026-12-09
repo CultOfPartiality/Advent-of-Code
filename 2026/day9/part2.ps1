@@ -28,8 +28,7 @@ function Solution {
                 left       = $null
                 right      = $null
             }
-            if ($data[$y][$x] -in "F", "L", "7", "J", "|", "-") {
-                $board[$x, $y].options = $board[$x, $y].value
+            if ($data[$y][$x] -notin "#") {
                 $board[$x, $y].groupIndex = $groups.add(@($board[$x, $y]))
             }
             if ($data[$y][$x] -eq ".") {
@@ -174,15 +173,12 @@ function Solution {
                 }
             }
 
-            #Once we know this cell has a group, set the group indexes for any blanks we point at
-            $connected | ? { $null -eq $_.groupIndex } | % {
-                $_.groupIndex = $end.groupIndex
-                $groups[$end.groupIndex] += $_
-            }
-
             #Trigger a group merge if possible
-            if($connected[0].groupIndex -ne $connected[1].groupIndex){
-                merge-groups $connected[0].groupIndex $connected[1].groupIndex
+            if($end.groupIndex -ne $connected[0].groupIndex ){
+                merge-groups $end.groupIndex $connected[0].groupIndex
+            }
+            if($end.groupIndex -ne $connected[1].groupIndex ){
+                merge-groups $end.groupIndex $connected[1].groupIndex
             }
 
             return $true
@@ -239,3 +235,4 @@ Unit-Test  ${function:Solution} "$PSScriptRoot/testcases/test1.txt" 662985
 Unit-Test  ${function:Solution} "$PSScriptRoot/testcases/test3.txt" 2663193
 $measuredTime = measure-command { $result = Solution "$PSScriptRoot\input.txt" }
 Write-Host "Part 2: $result`nExecution took $($measuredTime.TotalSeconds)s" -ForegroundColor Magenta
+[GC]::Collect()
