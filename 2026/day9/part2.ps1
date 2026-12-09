@@ -72,11 +72,7 @@ function Solution {
     foreach ($cell in $board) {
         Get-WiresConnectedCells $cell | ? { $_.value -notin $null, "#" } | % {
             #Fill in empty cells that are at the end of a wire in with the valid group
-            if ($null -eq $_.groupIndex) {
-                $_.groupIndex = $cell.groupIndex
-                $groups[$cell.groupIndex] += $_
-            }
-            elseif ($_.groupIndex -ne $cell.groupIndex) {
+            if ($_.groupIndex -ne $cell.groupIndex) {
                 merge-groups $cell.groupIndex $_.groupIndex
             }
         }
@@ -109,6 +105,8 @@ function Solution {
 
     function Assess-Options {
         param($end)
+
+        ## The three chunks below here are probably the source of all the "slow", along with the merges
 
         #Remove those we know are blocked by the surrounding values
         if ($end.above.value -in "-", "L", "J", "#", $null) { $end.options = $end.options | ? { $_ -notin "L", "J", "|" } }
