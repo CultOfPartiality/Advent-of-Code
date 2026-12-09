@@ -52,6 +52,7 @@ function Solution {
             "J" { $cell.above, $cell.left }
             "|" { $cell.above, $cell.below }
             "-" { $cell.left, $cell.right }
+            # "." returns null, that's fine
         }
         return $connected
     }
@@ -137,41 +138,6 @@ function Solution {
             $end.value = [char]$end.options
 
             $connected = Get-WiresConnectedCells $end
-
-            if ($null -eq $end.groupIndex) {
-                # Check each end that we point at.
-                #   If no groups, create a new one
-                #   If only one group index, join that group
-                #   If two, merge groups
-                $ConnectedGroupIndexes = $connected | % { $_.groupIndex }
-                $ConnectedGroupIndexes = $ConnectedGroupIndexes.where({ $_ -ne $null })
-
-                # No connected cells have a group, so add this to a new group
-                if ($ConnectedGroupIndexes.count -eq 0) {
-                    $unusedGroups = 0..($groups.Count - 1) | ? { $groups[$_].count -eq 0 }
-                    if ($unusedGroups) {
-                        $groups[$unusedGroups[0]] += $end 
-                        $end.groupIndex = $unusedGroups[0]
-                    }
-                    else {
-                        $end.groupIndex = $groups.add(@($end))
-                    }
-                }
-                # Only one end has a group, so add to that existing group
-                elseif($ConnectedGroupIndexes.count -eq 1){
-                    $end.groupIndex = $ConnectedGroupIndexes[0]
-                    $groups[$end.groupIndex] += $end
-                }
-                # Both ends have groups. Given how we're filtering this must be the only wire that fits here
-                # so if the groups don't match, merge them
-                elseif($ConnectedGroupIndexes.count -eq 2){
-                    $end.groupIndex = $ConnectedGroupIndexes[0]
-                    $groups[$ConnectedGroupIndexes[0]] += $end
-                    if($ConnectedGroupIndexes[0] -ne $ConnectedGroupIndexes[1]){
-                        merge-groups $ConnectedGroupIndexes[0] $ConnectedGroupIndexes[1]
-                    }
-                }
-            }
 
             #Trigger a group merge if possible
             if($end.groupIndex -ne $connected[0].groupIndex ){
