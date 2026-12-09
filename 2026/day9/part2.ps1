@@ -21,10 +21,8 @@ function Solution {
                 value      = $data[$y][$x]
                 x          = $x
                 y          = $y
-                id         = $y * $width + $x
                 groupIndex = $null
                 options    = [char[]]("F", "L", "7", "J", "|", "-")
-                neighbours = @()
                 above      = $null
                 below      = $null
                 left       = $null
@@ -40,22 +38,10 @@ function Solution {
         }
     }
     foreach ($cell in $board) {
-        if ($cell.y -ne 0) {
-            $cell.neighbours += $board[$cell.x, ($cell.y - 1)]
-            $cell.above = $board[$cell.x, ($cell.y - 1)]
-        }
-        if ($cell.y -ne ($height - 1)) {
-            $cell.neighbours += $board[$cell.x, ($cell.y + 1)]
-            $cell.below = $board[$cell.x, ($cell.y + 1)]
-        }
-        if ($cell.x -ne 0) {
-            $cell.neighbours += $board[($cell.x - 1), $cell.y]
-            $cell.left = $board[($cell.x - 1), $cell.y]
-        }
-        if ($cell.x -ne ($width - 1)) {
-            $cell.neighbours += $board[($cell.x + 1), $cell.y]
-            $cell.right = $board[($cell.x + 1), $cell.y]
-        }
+        if ($cell.y -ne 0) { $cell.above = $board[$cell.x, ($cell.y - 1)]}
+        if ($cell.y -ne ($height - 1)) {$cell.below = $board[$cell.x, ($cell.y + 1)]}
+        if ($cell.x -ne 0) {$cell.left = $board[($cell.x - 1), $cell.y]}
+        if ($cell.x -ne ($width - 1)) {$cell.right = $board[($cell.x + 1), $cell.y]}
     }
 
     function Get-WiresConnectedCells {
