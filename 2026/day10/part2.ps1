@@ -62,14 +62,14 @@ function Broadcast-Home {
         #Once we've got an upper bound, take the instruction count into consideration
         #FIXME Need to reprioritise all entries in the priority queue, else we'll end up having
         # to run all the old entries first before our better ones...
-        if($BestRoute -eq ""){
-            $state.combinedDistance * 1000
-        }else{
-          ($state.combinedDistance * 1000) + $state.instructionCount  
-        }
+        # if($BestRoute -eq ""){
+        #     $state.combinedDistance * 1000
+        # }else{
+        #   ($state.combinedDistance * 1000) + $state.instructionCount  
+        # }
 
         # $state.combinedDistance
-        # $state.instructionCount + $state.combinedDistance
+        $state.instructionCount + $state.combinedDistance
         # ($state.botDistances | sort)[-1]
         # $state.instructionCount
         # ($state.combinedDistance * 10000) + $state.instructionCount
@@ -87,6 +87,7 @@ function Broadcast-Home {
     while ($searchSpace.count) {
         $state = $searchSpace.Dequeue()
         if ($state.instructionCount -ge $BestInstructionCount) { continue }
+        if ($state.botDistances -ge ($BestInstructionCount - $state.instructionCount)) { continue }
         foreach ($deltaWDir in (0, 1, "D"), (1, 0, "R"), (0, -1, "U"), (-1, 0, "L")) {
             $delta = $deltaWDir[0..1]
             # Generate the new state
