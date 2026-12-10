@@ -50,7 +50,15 @@ function Broadcast-Home {
     }
     function Get-StateHash {
         param($state)
-        ($state.botIndexes | % { $_ }) -join ","
+        
+        #($state.botIndexes | % { $_ }) -join ","
+        
+        #Faster than above
+        $string = ""
+        for ($i = 0; $i -lt $state.botIndexes.count; $i++) {
+            $string += "," + [string]$state.botIndexes[$i][0] + "," + [string]$state.botIndexes[$i][1]
+        }
+        $string
     }
     function Get-StatePriority {
         param($state)
@@ -92,12 +100,17 @@ function Broadcast-Home {
             $delta = $deltaWDir[0..1]
             # Generate the new state
             $newState = @{
-                botIndexes       = $state.botIndexes | % { , $_.Clone() }
+                botIndexes       = [object[]]::new($state.botIndexes.count) #$state.botIndexes | % { , $_ }
                 instructionCount = $state.instructionCount + 1
                 combinedDistance = -1
                 botDistances = @()
                 instructions     = $state.instructions + $deltaWDir[2]
             }
+            #Might be faster than just allocating above
+            for ($i = 0; $i -lt $state.botIndexes.count; $i++) {
+                $newState.botIndexes[$i] = $state.botIndexes[$i].clone()
+            }
+
             for ($i = 0; $i -lt $state.botIndexes.count; $i++) {
                 $newCoords = ($state.botIndexes[$i][0] + $delta[0]), ($state.botIndexes[$i][1] + $delta[1])
                 if (!$region.cells[$newCoords].Wall) {
@@ -187,8 +200,8 @@ Unit-Test  ${function:Solution} "$PSScriptRoot/testcases/test1.txt" (21 * 16 * 3
 [GC]::Collect()
 [GC]::WaitForPendingFinalizers()
 [GC]::Collect()
-$measuredTime = measure-command { $result = Solution "$PSScriptRoot\input.txt" }
-Write-Host "Part 2: $result`nExecution took $($measuredTime.TotalSeconds)s" -ForegroundColor Magenta
-[GC]::Collect()
-[GC]::WaitForPendingFinalizers()
-[GC]::Collect()
+# $measuredTime = measure-command { $result = Solution "$PSScriptRoot\input.txt" }
+# Write-Host "Part 2: $result`nExecution took $($measuredTime.TotalSeconds)s" -ForegroundColor Magenta
+# [GC]::Collect()
+# [GC]::WaitForPendingFinalizers()
+# [GC]::Collect()
