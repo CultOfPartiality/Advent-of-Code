@@ -54,11 +54,16 @@ function Broadcast-Home {
         #($state.botIndexes | % { $_ }) -join ","
         
         #Faster than above
-        $string = ""
-        for ($i = 0; $i -lt $state.botIndexes.count; $i++) {
-            $string += "," + [string]$state.botIndexes[$i][0] + "," + [string]$state.botIndexes[$i][1]
-        }
-        $string
+        # $string = ""
+        # for ($i = 0; $i -lt $state.botIndexes.count; $i++) {
+        #     $string += "," + [string]$state.botIndexes[$i][0] + "," + [string]$state.botIndexes[$i][1]
+        # }
+        # $string
+
+        #Even faster?
+        $strings = foreach($index in $state.botIndexes){$index}
+        $strings-join ","
+
     }
     function Get-StatePriority {
         param($state)
@@ -200,8 +205,8 @@ Unit-Test  ${function:Solution} "$PSScriptRoot/testcases/test1.txt" (21 * 16 * 3
 [GC]::Collect()
 [GC]::WaitForPendingFinalizers()
 [GC]::Collect()
-# $measuredTime = measure-command { $result = Solution "$PSScriptRoot\input.txt" }
-# Write-Host "Part 2: $result`nExecution took $($measuredTime.TotalSeconds)s" -ForegroundColor Magenta
-# [GC]::Collect()
-# [GC]::WaitForPendingFinalizers()
-# [GC]::Collect()
+$measuredTime = measure-command { $result = Solution "$PSScriptRoot\input.txt" }
+Write-Host "Part 2: $result`nExecution took $($measuredTime.TotalSeconds)s" -ForegroundColor Magenta
+[GC]::Collect()
+[GC]::WaitForPendingFinalizers()
+[GC]::Collect()
