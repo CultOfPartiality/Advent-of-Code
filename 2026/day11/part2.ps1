@@ -99,40 +99,29 @@ function Solution {
 
         #Else perform the action in reverse first on a copy, then check if the condition is met. Keep the copy that matches the condition
         #We might need to split the ranges
-        $endCount = $accs.Count
-        for ($accIndex = 0; $accIndex -lt $endCount; $accIndex++) {
-            $acc = $accs[$accIndex]
+        $newAccs = [System.Collections.Generic.List[object]]::new($accs.count * 2)
+        foreach ($acc in $accs) {
 
             $ifWeDidTheOp = 0..1 | % { $op.op -eq [OpTypes]::Add ? $acc[$_] - $op.val : $op.val - $acc[$_] } | sort
     
             # For ranges that we did operate on, remove any part that doesn't meet the condition
             $ifWeDidTheOp, $null = split-range $ifWeDidTheOp $op.comparisson $op.compValue
-            # if ($ifWeDidTheOp) { , $ifWeDidTheOp }
+            if ($ifWeDidTheOp) { $newAccs.add($ifWeDidTheOp) }
     
             # For ranges that we didn't operate on, remove any part that would have met the condition
             $null, $ifWeDontTheOp = split-range $acc $op.comparisson $op.compValue
-            # if ($ifWeDontTheOp) { , $ifWeDontTheOp }
-            if ($ifWeDidTheOp -and $ifWeDontTheOp) {
-                $accs[$accIndex] = $ifWeDidTheOp
-                $accs.Add($ifWeDontTheOp)
-            }
-            elseif ($ifWeDidTheOp) { $accs[$accIndex] = $ifWeDidTheOp }
-            elseif ($ifWeDontTheOp) { $accs[$accIndex] = $ifWeDontTheOp }
-            else {
-                $accs.RemoveAt($accIndex)
-                $endCount--
-            }
+            if ($ifWeDontTheOp) { $newAccs.Add($ifWeDontTheOp) }
         }
-        write-host "Operation $opIndex complete, $($accs.count) ranges before merge | " -NoNewline
+        write-host "Operation $opIndex complete, $($newAccs.count) ranges before merge | " -NoNewline
 
         # Single pass range merging
-        if ($accs.count -gt 1) {
-            $sorted = $accs | sort { $_[0] }, { $_[1] }
+        if ($newAccs.count -gt 1) {
+            $sorted = $newAccs | sort { $_[0] }, { $_[1] }
             $accs = [System.Collections.Generic.list[object]]::new()
             $current = $sorted[0]
             for ($i = 1; $i -lt $sorted.Count; $i++) {
                 $next = $sorted[$i]
-                if ($next[0] -le $current[1] + 1) {
+                if ($next[0] -le ($current[1] + 1)) {
                     if ($next[1] -gt $current[1]) { $current[1] = $next[1] }
                 }
                 else {
@@ -142,6 +131,7 @@ function Solution {
             }
             $accs.add($current)
         }
+        else {$accs = $newAccs }
 
         write-host "$($accs.count) ranges after merge"
     }
@@ -175,4 +165,4 @@ function Solution {
 Unit-Test  ${function:Solution} "$PSScriptRoot/testcases/test1.txt" 40
 $measuredTime = measure-command { $result = Solution "$PSScriptRoot\input.txt" }
 Write-Host "Part 2: $result`nExecution took $($measuredTime.TotalSeconds)s" -ForegroundColor Magenta
-if($result -ge 203297646294054){write-host "Too high!" -ForegroundColor Red} 
+if ($result -ne 195379483428990) { write-host "Wrong" -ForegroundColor Red } 
