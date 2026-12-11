@@ -18,6 +18,8 @@ $groups = $bigList | Group-Object -Property { [math]::Floor($counter.Value++ / $
 
 #LINQ?
 # https://learn.microsoft.com/en-us/dotnet/csharp/linq/
+#Check for summing using [linq.Enumerable]::Sum($array), to see if faster/less overhead than existing sum-array, or $array.foreach({ $total+=$_ })
+
 
 #Hashset class?
 # https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.hashset-1?view=net-9.0
