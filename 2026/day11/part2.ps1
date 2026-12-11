@@ -92,7 +92,22 @@ function Solution {
 
         if (!$op.isConditional) {
             for ($j = 0; $j -lt $accs.Count; $j++) {
-                $accs[$j] = 0..1 | % { $op.op -eq [OpTypes]::Add ? $accs[$j][$_] - $op.val : $op.val - $accs[$j][$_] } | sort
+                if ($op.op -eq [OpTypes]::Add) {
+                    $accs[$j][0] = $accs[$j][0] - $op.val
+                    $accs[$j][1] = $accs[$j][1] - $op.val
+                }
+                else {
+                    $a = $op.val - $accs[$j][0]
+                    $b = $op.val - $accs[$j][1]
+                    if ($a -gt $b) {
+                        $accs[$j][0] = $b
+                        $accs[$j][1] = $a
+                    }
+                    else {
+                        $accs[$j][0] = $a
+                        $accs[$j][1] = $b
+                    }
+                }
             }
             continue #No merge should be needed?
         }
@@ -102,10 +117,18 @@ function Solution {
         $newAccs = [System.Collections.Generic.List[object]]::new($accs.count * 2)
         foreach ($acc in $accs) {
 
-            $ifWeDidTheOp = 0..1 | % { $op.op -eq [OpTypes]::Add ? $acc[$_] - $op.val : $op.val - $acc[$_] } | sort
+            if ($op.op -eq [OpTypes]::Add) {
+                $newAcc = ($acc[0] - $op.val), ($acc[1] - $op.val)
+            }
+            else {
+                $newAcc = ($op.val - $acc[0]), ($op.val - $acc[1])
+                if ($newAcc[0] -gt $newAcc[1]) {
+                    $newAcc[0], $newAcc[1] = $newAcc[1], $newAcc[0]
+                }
+            }
     
             # For ranges that we did operate on, remove any part that doesn't meet the condition
-            $ifWeDidTheOp, $null = split-range $ifWeDidTheOp $op.comparisson $op.compValue
+            $ifWeDidTheOp, $null = split-range $newAcc $op.comparisson $op.compValue
             if ($ifWeDidTheOp) { $newAccs.add($ifWeDidTheOp) }
     
             # For ranges that we didn't operate on, remove any part that would have met the condition
@@ -131,31 +154,9 @@ function Solution {
             }
             $accs.add($current)
         }
-        else {$accs = $newAccs }
+        else { $accs = $newAccs }
 
         write-host "$($accs.count) ranges after merge"
-    }
-
-    function check-number {
-        param($acc)
-    
-        foreach ($op in $ops) {
-            if ($op.isConditional) {
-                if ($op.comparisson -eq ">") {
-                    if ($acc -le $op.compValue) { continue }
-                }
-                else {
-                    if ($acc -ge $op.compValue) { continue }
-                }
-            }
-            if ($op.op -eq [OpTypes]::Add) {
-                $acc += $op.val
-            }
-            else {
-                $acc = $op.val - $acc
-            }
-        }
-        return $acc
     }
 
     #Return the count of valid number
@@ -166,3 +167,6 @@ Unit-Test  ${function:Solution} "$PSScriptRoot/testcases/test1.txt" 40
 $measuredTime = measure-command { $result = Solution "$PSScriptRoot\input.txt" }
 Write-Host "Part 2: $result`nExecution took $($measuredTime.TotalSeconds)s" -ForegroundColor Magenta
 if ($result -ne 195379483428990) { write-host "Wrong" -ForegroundColor Red } 
+[GC]::Collect()
+[GC]::WaitForPendingFinalizers()
+[GC]::Collect()
