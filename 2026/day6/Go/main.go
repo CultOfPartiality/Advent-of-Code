@@ -22,10 +22,12 @@ func readInput(filepath string) (s string) {
 func part1(filepath string) int {
 	//Build the grid
 	grid := make([]lightInfo, 0, 20)
+	//TODO need to create lights for any connections too!!!
 	for rule := range strings.SplitSeq(readInput(filepath), "\n") {
 		var light lightInfo
 		parts := strings.Split(rule, "-")
 		light.name, _ = strconv.Atoi(parts[0])
+		light.distFromCorner = -1
 		for i, conn := range strings.Split(parts[1], ",") {
 			light.connections[i], _ = strconv.Atoi(conn)
 		}
@@ -53,7 +55,30 @@ func part1(filepath string) int {
 		}
 	}
 
-	println(grid)
+	var searchSpace []int
+	for _, light := range grid {
+		if light.connections[1] != 0 && light.connections[2] == 0 { //corner
+			light.distFromCorner = 0
+			searchSpace = append(searchSpace, light.name)
+		}
+	}
+
+	for len(searchSpace) > 0 {
+		var lightName int
+		lightName, searchSpace = searchSpace[len(searchSpace)-1], searchSpace[:len(searchSpace)-1]
+		light := grid[lightName]
+
+		for _, conn := range light.connections {
+			if conn == 0 {
+				continue
+			}
+			connection := grid[conn]
+			if connection.distFromCorner == -1 {
+				connection.distFromCorner = light.distFromCorner + 1
+				searchSpace = append(searchSpace, connection.name)
+			}
+		}
+	}
 
 	return 1
 }
