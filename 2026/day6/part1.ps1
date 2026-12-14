@@ -21,8 +21,8 @@ function Solution {
 
 	#Build the connections list
 	$initialKeys = $grid.Keys | % { $_ }
-	foreach ($light in $initialKeys) {
-		foreach ($con in $grid[$light].Connections) {
+	foreach ($gridKey in $initialKeys) {
+		foreach ($con in $grid[$gridKey].Connections) {
 			if (!$grid.ContainsKey($con)) {
 				$grid[$con] = [PSCustomObject]@{
 					Light          = $con
@@ -30,7 +30,7 @@ function Solution {
 					DistFromCorner = -1
 				}
 			}
-			$null = $grid[[int]$con].Connections.add($light)
+			$null = $grid[[int]$con].Connections.add($gridKey)
 		}
 	}
 
