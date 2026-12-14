@@ -10,23 +10,24 @@ function Solution {
     $instructions = (get-content $Path).ToCharArray()
     $ordering = "roygbv".ToCharArray()
 
-    $location = [char]"r"
+    $location = 0 # The index of "r"
     $total = 0
 
-    $instructionsRemaining = @{}
-    $instructions | %{$instructionsRemaining[$_]++}
+    $instructionsRemaining = @(0)*6
+    $instructions | %{$instructionsRemaining[$ordering.IndexOf($_)]++}
     for ($i = 0; $i -lt $instructions.Count; $i++) {
-        $possibleJumps = $instructionsRemaining.Keys | %{
-            if($instructionsRemaining[$_] -eq 0){return}
-            [PSCustomObject]@{
-                next = $_
-                dist = $_ -eq $location ? 6 : (6 + $ordering.IndexOf($_) - $ordering.IndexOf($location)) % 6
-            }
+        
+        $bestJumpIndex = $location
+        while($instructionsRemaining[$bestJumpIndex] -eq 0){
+            $bestJumpIndex = ($bestJumpIndex + 5) % 6
         }
-        $best = $possibleJumps | sort dist -Descending | select -first 1
-        $total += $best.dist
-        $instructionsRemaining[$best.next]--
-        $location = $best.next
+        $instructionsRemaining[$bestJumpIndex]--
+
+        if($bestJumpIndex -eq $location){$total+=6}
+        else{
+            $total += (6 + $bestJumpIndex - $location) % 6
+            $location = $bestJumpIndex
+        }
     }
     $total
    
